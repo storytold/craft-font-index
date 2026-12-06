@@ -4,7 +4,7 @@ version = "1.1.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "Generators for the font indexes used by the Craft apps"
-repository = "https://github.com/aiongg/craft-font-index"
+repository = "https://github.com/storytold/craft-font-index"
 publish = false
 
 [dependencies]
