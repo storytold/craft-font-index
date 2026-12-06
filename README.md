@@ -24,8 +24,8 @@ The design is @kntrttm's, from [storytold/photocraft#1135](https://github.com/st
 
 A client compiles in the sha256 of one `sources.json` and fetches it from a commit of this repository:
 
-- `https://cdn.jsdelivr.net/gh/aiongg/craft-font-index@<commit>/sources.json`
-- fallback: `https://raw.githubusercontent.com/aiongg/craft-font-index/<commit>/sources.json`
+- `https://cdn.jsdelivr.net/gh/storytold/craft-font-index@<commit>/sources.json`
+- fallback: `https://raw.githubusercontent.com/storytold/craft-font-index/<commit>/sources.json`
 
 It then fetches each index from the same commit, at the `path` (or `gz_path`) `sources.json` gives, and checks it against the sha256 there.
 
