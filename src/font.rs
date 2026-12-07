@@ -365,9 +365,17 @@ mod tests {
     #[test]
     fn a_file_lists_names_that_are_clean_and_bounded() {
         let long = "x".repeat(MAX_STRING_BYTES + 1);
-        let given: Vec<String> = ["Weight 450", "", "Bad\u{7}", &long, "Weight 450", "Bold"]
-            .map(String::from)
-            .into();
+        let given: Vec<String> = [
+            "Weight 450",
+            "",
+            "Bad\u{7}",
+            "Bad\u{200f}",
+            &long,
+            "Weight 450",
+            "Bold",
+        ]
+        .map(String::from)
+        .into();
         assert_eq!(style_names(&given), ["Weight 450", "Bold"]);
         let many: Vec<String> = (0..MAX_NAMES + 10).map(|i| format!("W{i}")).collect();
         assert_eq!(style_names(&many).len(), MAX_NAMES);
@@ -390,8 +398,8 @@ mod tests {
     }
 
     /// What craft-font-store's `check_names` (verify.rs, `check_names`) accepts as a style name of
-    /// `font`: every non-empty record of ID 17 within the first 64, and of ID 2 only when ID 17's
-    /// first or `english_or_first` record is empty, and the same of each named instance's
+    /// `font`: every non-empty record of ID 17 within the first 64, and of ID 2 only when ID 17 is
+    /// absent or its `english_or_first` record is empty, and the same of each named instance's
     /// subfamily ID among the first 256 instances. craft-font-store isn't a dev-dependency, so
     /// this mirrors its rule.
     fn verifier_accepts(data: &[u8]) -> Vec<String> {
@@ -403,16 +411,12 @@ mod tests {
                 .take(64)
                 .collect()
         };
-        let typographic = font.localized_strings(StringId::TYPOGRAPHIC_SUBFAMILY_NAME);
-        let first_empty = typographic
-            .clone()
-            .next()
-            .is_none_or(|s| s.chars().next().is_none());
-        let english_empty = typographic
+        let english_empty = font
+            .localized_strings(StringId::TYPOGRAPHIC_SUBFAMILY_NAME)
             .english_or_first()
-            .is_some_and(|s| s.chars().next().is_none());
+            .is_none_or(|s| s.chars().next().is_none());
         let mut accepted = names(StringId::TYPOGRAPHIC_SUBFAMILY_NAME);
-        if first_empty || english_empty {
+        if english_empty {
             accepted.extend(names(StringId::SUBFAMILY_NAME));
         }
         for inst in font.named_instances().iter().take(256) {

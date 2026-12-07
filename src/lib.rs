@@ -139,15 +139,20 @@ pub const MAX_NAME_RECORDS: usize = 64;
 /// The longest string of an index's string arrays other than `postscript`, in bytes.
 pub const MAX_STRING_BYTES: usize = 512;
 
+/// Unicode's `Bidi_Control` characters, as craft-font-store's string rule lists them.
+fn is_bidi_control(c: char) -> bool {
+    matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
 /// A file's `names`: the font's own style names, leaving out any that is empty, too long or has a
-/// control character, and keeping at most [`MAX_NAMES`].
+/// control or bidirectional control character (a reader refuses the whole index for one), and keeping at most [`MAX_NAMES`].
 pub fn style_names(names: &[String]) -> Vec<&str> {
     let mut out: Vec<&str> = Vec::new();
     for n in names {
         let n = n.as_str();
         if !n.is_empty()
             && n.len() <= MAX_STRING_BYTES
-            && !n.chars().any(char::is_control)
+            && !n.chars().any(|c| c.is_control() || is_bidi_control(c))
             && !out.contains(&n)
         {
             out.push(n);
