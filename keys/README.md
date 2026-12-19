@@ -13,3 +13,5 @@ A key's id is the hex sha256 of its DER encoding:
 ```sh
 openssl pkey -pubin -in keys/ci-slh-dsa-sha2-128s.pub.pem -outform DER | sha256sum
 ```
+
+`scripts/sign-index.sh` pins the root key's id, so a root key file added here is not trusted to sign the key list until that pin changes too.

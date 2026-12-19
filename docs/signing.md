@@ -37,7 +37,7 @@ Format 1. One JSON object; the signature covers the file's exact bytes.
 | `repo` | string | Always `storytold/craft-font-index`. A reader refuses any other value. |
 | `commit` | string | The 40-hex commit of this repository that was signed |
 | `sources_sha256` | string | Hex sha256 of `sources.json` at that commit |
-| `issued` | number | Unix seconds at signing. Each record's is higher than the one before. |
+| `issued` | number | Unix seconds at signing, or the previous release's `issued` + 1 if that is higher, so each record's is higher than the one before. |
 | `reader` | string | The highest format version among `sources.json` and its indexes (`"MAJOR.MINOR"`): the version a client must read to use this index |
 
 A reader:
@@ -90,7 +90,7 @@ The key list lets the root key replace the CI key without a client release (for 
 
 A reader accepts the list only when a built-in root key signed it and its `serial` is higher than the one it saved. The list then replaces the built-in CI signers. Saved records signed by a key that is no longer listed are dropped, and the rollback floor becomes the higher of the built-in record's `issued` and `pin_floor`.
 
-The list is committed as `keys/index-keys.json` with its envelope `keys/index-keys.json.sig`. The workflow checks it against the root keys and attaches both to every release.
+The list is committed as `keys/index-keys.json` with its envelope `keys/index-keys.json.sig`. The workflow checks it against the root key whose id `scripts/sign-index.sh` pins (a root key added to `keys/` alone is not trusted), refuses to sign unless the CI key is one of its `ci_signers`, and attaches both files to every release.
 
 ## Verifying a release
 
@@ -119,12 +119,20 @@ jq -r .sources_sha256 index-pin.json   # the two must match
 
 ## How the workflow signs
 
-1. Verifies the test vector below, and checks that a one-byte change to it fails.
-2. Checks `keys/index-keys.json` against the root keys, if it exists.
-3. `scripts/sign-index.sh`: checks every index and gzipped index against the size and sha256 in `sources.json`, writes the record, signs it with `openssl pkeyutl -sign -rawin` using the CI key from the environment secret (kept in memory, passed on stdin), writes the envelope, and verifies it against `keys/ci-*.pub.pem`. A secret that is not a listed CI key fails here.
-4. Creates a draft release `index-<issued>` at the signed commit with the assets above, then publishes it as the latest release, so a client never sees a release with some of its files.
+The job runs on `ubuntu-26.04`, whose OpenSSL is 3.5; it stops if OpenSSL is older than 3.5.
 
-A run can be started by hand (Actions › Sign index › Run workflow) to re-sign the current `main`; the new record gets a new `issued`.
+1. Verifies the test vector below, and checks that a one-byte change to it fails.
+2. `scripts/sign-index.sh`:
+   - refuses unless the commit is `main`'s current head, so re-running an old run can't publish an older index as the latest;
+   - checks every index and gzipped index against the size and sha256 in `sources.json`;
+   - if `keys/index-keys.json` exists, checks it against the pinned root key and checks that the CI key is one of its `ci_signers`;
+   - sets `issued` to the current time, or to the latest release's `issued` + 1 if that is higher;
+   - writes the record, signs it with `openssl pkeyutl -sign -rawin`, writes the envelope, and verifies it against `keys/ci-*.pub.pem`. A secret that is not a listed CI key fails here.
+
+   The CI key from the environment secret is kept in a shell variable and removed from the environment before any other program starts; only `openssl` gets it, on stdin.
+3. Checks again that the commit is `main`'s head, creates a draft release `index-<issued>` at that commit with the assets above, then publishes it as the latest release, so a client never sees a release with some of its files.
+
+If `main` moves on before a run publishes, the run fails. A push that changes the index starts a new run; otherwise, start one by hand (Actions › Sign index › Run workflow), which signs the current `main` with a new `issued`.
 
 ## Test vector
 
