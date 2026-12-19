@@ -86,10 +86,16 @@ if [ -f "$KEYS/index-keys.json" ]; then
     || fail "the signing key ($signer_id) is not a CI signer in $KEYS/index-keys.json"
 fi
 
-# issued: the current time, but always above the latest release's, so it rises even when the
-# clock doesn't.
+# issued: the current time, but always above the latest release's and above the key list's
+# pin_floor (readers refuse a record at or below the floor), so it rises even when the clock
+# doesn't.
 now=$(date +%s)
 issued=$now
+if [ -f "$KEYS/index-keys.json" ]; then
+  floor=$(jq -r .pin_floor "$KEYS/index-keys.json")
+  [[ $floor =~ ^[0-9]+$ ]] || fail "pin_floor in $KEYS/index-keys.json is not a number: $floor"
+  if (( floor + 1 > issued )); then issued=$((floor + 1)); fi
+fi
 prev="$(mktemp -d)/index-pin.json"
 status=$(curl -sSL --retry 3 --max-time 60 -o "$prev" -w '%{http_code}' "$LATEST_PIN_URL")
 case $status in

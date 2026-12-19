@@ -37,7 +37,7 @@ Format 1. One JSON object; the signature covers the file's exact bytes.
 | `repo` | string | Always `storytold/craft-font-index`. A reader refuses any other value. |
 | `commit` | string | The 40-hex commit of this repository that was signed |
 | `sources_sha256` | string | Hex sha256 of `sources.json` at that commit |
-| `issued` | number | Unix seconds at signing, or the previous release's `issued` + 1 if that is higher, so each record's is higher than the one before. |
+| `issued` | number | Unix seconds at signing, or the previous release's `issued` + 1 or the key list's `pin_floor` + 1 if either is higher, so each record's is higher than the one before and above the floor. |
 | `reader` | string | The highest format version among `sources.json` and its indexes (`"MAJOR.MINOR"`): the version a client must read to use this index |
 
 A reader:
@@ -127,7 +127,7 @@ The job runs on `ubuntu-26.04`, whose OpenSSL is 3.5; it stops if OpenSSL is old
    - refuses unless the checked-out commit is still `main`'s head;
    - checks every index and gzipped index against the size and sha256 in `sources.json`;
    - if `keys/index-keys.json` exists, checks it against the pinned root key and checks that the CI key is one of its `ci_signers`;
-   - sets `issued` to the current time, or to the latest release's `issued` + 1 if that is higher;
+   - sets `issued` to the current time, or to the latest release's `issued` + 1 or the key list's `pin_floor` + 1 if either is higher (the run fails if that is more than a day ahead);
    - writes the record, signs it with `openssl pkeyutl -sign -rawin`, writes the envelope, and verifies it against `keys/ci-*.pub.pem`. A secret that is not a listed CI key fails here.
 
    The CI key from the environment secret is kept in a shell variable and removed from the environment before any other program starts; only `openssl` gets it, on stdin.
