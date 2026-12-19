@@ -22,6 +22,9 @@ The design is @kntrttm's, from [storytold/photocraft#1135](https://github.com/st
 | `src/` | The generators (see [Regenerating](#regenerating)) |
 | `scripts/regenerate.sh` | Fetches both sources, regenerates every file and runs the tests |
 | `scripts/fetch-noto.sh` | Fetches the Noto files the Noto index is generated from |
+| `keys/` | The public keys that sign releases (see [docs/signing.md](docs/signing.md)) |
+| `scripts/sign-index.sh`, `scripts/verify-envelope.sh` | Sign the index and verify a signature; run by `.github/workflows/sign.yml` |
+| `tests/vectors/` | A fixed signed record for testing verifiers |
 
 A client compiles in the sha256 of one `sources.json` and fetches it from a commit of this repository:
 
@@ -29,6 +32,8 @@ A client compiles in the sha256 of one `sources.json` and fetches it from a comm
 - fallback: `https://raw.githubusercontent.com/storytold/craft-font-index/<commit>/sources.json`
 
 It then fetches each index from the same commit, at the `path` (or `gz_path`) `sources.json` gives, and checks it against the sha256 there.
+
+Each change to `main` is also published as a signed release: a small record naming the commit and the sha256 of its `sources.json`, signed with SLH-DSA-SHA2-128s. A client that verifies it can follow the latest index without a new build. Format and verification: [docs/signing.md](docs/signing.md).
 
 ## Format
 

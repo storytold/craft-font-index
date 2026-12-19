@@ -1,0 +1,80 @@
+# Signs the index on every change to main and publishes it as the latest release.
+# Format and verification: docs/signing.md.
+name: Sign index
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - sources.json
+      - indexes/**
+      - keys/**
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# One signing run at a time; a newer pending run replaces an older pending one.
+concurrency:
+  group: index-signing
+  cancel-in-progress: false
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    environment: index-signing
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: OpenSSL version
+        run: openssl version
+
+      # The fixed OpenSSL vector: it must verify, and a one-byte change must not.
+      - name: Cross-verification vector
+        run: |
+          v=tests/vectors/slh-dsa-sha2-128s
+          scripts/verify-envelope.sh "$v/index-pin.json" "$v/test-key.pub.pem"
+          t="$RUNNER_TEMP/tampered"
+          mkdir -p "$t"
+          sed 's/"issued":1766150000/"issued":1766150001/' "$v/index-pin.json" > "$t/index-pin.json"
+          cp "$v/index-pin.json.sig" "$t/index-pin.json.sig"
+          if scripts/verify-envelope.sh "$t/index-pin.json" "$v/test-key.pub.pem"; then
+            echo "a changed record verified" >&2
+            exit 1
+          fi
+
+      # A root-signed key list in keys/ is published with every release, so the latest
+      # release always carries it.
+      - name: Key list
+        run: |
+          if [ -f keys/index-keys.json ]; then
+            scripts/verify-envelope.sh keys/index-keys.json keys/root-*.pub.pem
+          fi
+
+      - name: Sign
+        env:
+          INDEX_SIGNING_KEY: ${{ secrets.INDEX_SIGNING_KEY }}
+          COMMIT: ${{ github.sha }}
+          OUT: ${{ runner.temp }}/out
+        run: scripts/sign-index.sh
+
+      # Created as a draft, then published as latest, so clients never see a release without
+      # both files.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          OUT: ${{ runner.temp }}/out
+        run: |
+          issued=$(jq -r .issued "$OUT/index-pin.json")
+          tag="index-$issued"
+          files=("$OUT/index-pin.json" "$OUT/index-pin.json.sig" sources.json)
+          if [ -f keys/index-keys.json ]; then
+            files+=(keys/index-keys.json keys/index-keys.json.sig)
+          fi
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Index $tag" \
+            --notes "Signed index record for $GITHUB_SHA. Verify: docs/signing.md." "${files[@]}"
+          gh release edit "$tag" --draft=false --latest
