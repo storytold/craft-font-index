@@ -121,18 +121,19 @@ jq -r .sources_sha256 index-pin.json   # the two must match
 
 The job runs on `ubuntu-26.04`, whose OpenSSL is 3.5; it stops if OpenSSL is older than 3.5.
 
-1. Verifies the test vector below, and checks that a one-byte change to it fails.
-2. `scripts/sign-index.sh`:
-   - refuses unless the commit is `main`'s current head, so re-running an old run can't publish an older index as the latest;
+1. Reads `main`'s head and checks out that commit, whichever commit started the run. A run started late, or re-run, signs the current `main`, never an older index.
+2. Verifies the test vector below, and checks that a one-byte change to it fails.
+3. `scripts/sign-index.sh`:
+   - refuses unless the checked-out commit is still `main`'s head;
    - checks every index and gzipped index against the size and sha256 in `sources.json`;
    - if `keys/index-keys.json` exists, checks it against the pinned root key and checks that the CI key is one of its `ci_signers`;
    - sets `issued` to the current time, or to the latest release's `issued` + 1 if that is higher;
    - writes the record, signs it with `openssl pkeyutl -sign -rawin`, writes the envelope, and verifies it against `keys/ci-*.pub.pem`. A secret that is not a listed CI key fails here.
 
    The CI key from the environment secret is kept in a shell variable and removed from the environment before any other program starts; only `openssl` gets it, on stdin.
-3. Checks again that the commit is `main`'s head, creates a draft release `index-<issued>` at that commit with the assets above, then publishes it as the latest release, so a client never sees a release with some of its files.
+4. Checks again that the commit is `main`'s head, creates a draft release `index-<issued>` at that commit with the assets above, then publishes it as the latest release, so a client never sees a release with some of its files.
 
-If `main` moves on before a run publishes, the run fails. A push that changes the index starts a new run; otherwise, start one by hand (Actions › Sign index › Run workflow), which signs the current `main` with a new `issued`.
+If `main` moves on between steps 1 and 4, the run fails; a push that changes the index starts a new run. A run started by hand (Actions › Sign index › Run workflow) signs the current `main` with a new `issued`.
 
 ## Test vector
 

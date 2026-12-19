@@ -26,8 +26,22 @@ jobs:
     environment: index-signing
     timeout-minutes: 10
     steps:
+      # The run signs main's head when it starts, not the commit that triggered it, so a
+      # re-run of an old run never signs an old index.
+      - name: Main's head
+        id: main
+        run: |
+          head=$(git ls-remote "https://github.com/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          if ! [[ $head =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::could not read main's head"
+            exit 1
+          fi
+          echo "Signing main at $head (triggered by $GITHUB_SHA)"
+          echo "sha=$head" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ steps.main.outputs.sha }}
           persist-credentials: false
 
       - name: OpenSSL version
@@ -56,7 +70,6 @@ jobs:
       - name: Sign
         env:
           INDEX_SIGNING_KEY: ${{ secrets.INDEX_SIGNING_KEY }}
-          COMMIT: ${{ github.sha }}
           OUT: ${{ runner.temp }}/out
         run: scripts/sign-index.sh
 

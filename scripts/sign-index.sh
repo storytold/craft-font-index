@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Signs the index at the checked-out commit: checks every index in sources.json, writes the
-# pin record index-pin.json and its signature envelope index-pin.json.sig into OUT, and
-# verifies them against the CI public keys in keys/. Format: docs/signing.md.
+# Signs the index at the checked-out commit, which must be main's head: checks every index in
+# sources.json, writes the pin record index-pin.json and its signature envelope
+# index-pin.json.sig into OUT, and verifies them against the CI public keys in keys/.
+# Format: docs/signing.md.
 #
 # Environment:
 #   INDEX_SIGNING_KEY  the CI private key, PEM (SLH-DSA-SHA2-128s); read into memory and
 #                      removed from the environment before any other program runs
-#   COMMIT             the commit the record names (default: HEAD); must be main's head
 #   OUT                output folder (default: ./out)
 #   KEYS               public key folder (default: ./keys)
 # For tests only:
@@ -24,7 +24,7 @@ unset INDEX_SIGNING_KEY
 
 REPO=storytold/craft-font-index
 ALG=slh-dsa-sha2-128s
-COMMIT=${COMMIT:-$(git rev-parse HEAD)}
+COMMIT=$(git rev-parse HEAD)
 OUT=${OUT:-out}
 KEYS=${KEYS:-keys}
 MAIN_REMOTE=${MAIN_REMOTE:-https://github.com/$REPO}
